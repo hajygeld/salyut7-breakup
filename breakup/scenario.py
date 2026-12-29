@@ -1,4 +1,4 @@
-"""Constants and the scenario: a 50 kg interceptor hits Salyut 7 on June 6th, 1985."""
+"""Constants and the scenario: a 50 kg interceptor hits Salyut-7 on June 6th, 1985."""
 
 import numpy as np
 

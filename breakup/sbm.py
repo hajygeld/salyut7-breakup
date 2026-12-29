@@ -1,7 +1,7 @@
 """Fragment distributions of the NASA Standard Breakup Model, for a catastrophic collision.
 
 Johnson et al., "NASA's new breakup model of EVOLVE 4.0", Adv. Space Res. 28(9), 2001.
-Sizes are characteristic lengths in metres, area-to-mass ratios are in m^2/kg.
+Sizes are characteristic lengths in meters, area-to-mass ratios are in m^2/kg.
 """
 
 import numpy as np

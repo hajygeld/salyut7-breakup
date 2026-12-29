@@ -70,7 +70,7 @@ def repeat(args):
 
 def main():
     parser = argparse.ArgumentParser(
-        prog="breakup", description="What happens to the debris if Salyut 7 is shot down?"
+        prog="breakup", description="What happens to the debris if Salyut-7 is shot down?"
     )
     commands = parser.add_subparsers(required=True)
 

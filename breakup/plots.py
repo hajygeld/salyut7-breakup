@@ -52,11 +52,11 @@ def spread(path, unbalanced=ensemble.PUBLISHED_UNBALANCED, balanced=ensemble.PUB
     before, after = (ensemble.load(p)["in_orbit_after_180_days"] for p in (unbalanced, balanced))
     low, high = min(before.min(), after.min()), max(before.max(), after.max())
     bins = np.arange(low // 25 * 25, high + 26, 25)
-    for ax, left, colour, title in (
+    for ax, left, color, title in (
         (axes[0], before, ORANGE, "Momentum corrected after the draw"),
         (axes[1], after, BLUE, "Only draws that already balance"),
     ):
-        ax.hist(left, bins, color=colour, rwidth=0.88)
+        ax.hist(left, bins, color=color, rwidth=0.88)
         ax.set_title(f"{title}, {len(left)} runs", loc="left", fontweight="bold")
         ax.set_ylabel("Runs")
         ax.yaxis.get_major_locator().set_params(integer=True, nbins=4)

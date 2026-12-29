@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "salyut7-breakup"
 version = "1.0.0"
-description = "What happens to the debris if Salyut 7 is shot down?"
+description = "What happens to the debris if Salyut-7 is shot down?"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
