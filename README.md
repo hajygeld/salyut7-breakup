@@ -20,6 +20,9 @@ I ran the breakup 40 times with different random draws.
 | Reentered within the first orbit | about a quarter |
 | Still in orbit after 180 days, median of 40 runs | **752** |
 | Still in orbit after 180 days, range of 40 runs | 681 to 809 |
+| Still in orbit after 180 days, typical run with 20% more or 20% less drag | 613 to 966 |
+
+The last two rows describe different things. The first range covers the random draws, while the second one shows how much a single run changes with the strength of the drag. Drag is therefore a larger source of uncertainty than chance.
 
 The first orbit refers to one orbital period of the intact station, which is 91.7 minutes.
 
@@ -39,7 +42,7 @@ python -m pip install -e ".[plots]"
 
 ## Running the simulation
 
-The following command simulates one typical run and prints the results. It takes a few minutes.
+The following command simulates one typical run and prints the results. It takes about two minutes on an 8-core AMD Ryzen 7 9800X3D and longer on a processor with fewer cores.
 
 ```bash
 python -m breakup run
@@ -98,7 +101,7 @@ The current version only accepts a draw if its masses need to be scaled by less 
 
 ## Limits
 
-- **The result is sensitive to drag.** The typical run ends with 754 fragments. With 20% less drag it ends with 966, and with 20% more drag it ends with 613. The range of 681 to 809 only covers the random draws, and I have not varied the other assumptions in the same way.
+- **The result is sensitive to drag.** The typical run ends with 754 fragments. With 20% less drag it ends with 966, and with 20% more drag it ends with 613. I chose 20% to show the effect, and it is not a measured uncertainty. I have not varied the other assumptions in the same way.
 - **The breakup model is used outside of its usual range.** The station weighs about 20 tonnes, which is far more than the satellites that the model was calibrated on. The model also does not say which part of the station each fragment came from.
 - **The simulation has not been compared with a real breakup.** The tests cover the numerical methods and the conservation laws. They do not show that the prediction itself is correct.
 - **Several effects are not included.** These are the difference in air density between day and night, solar radiation pressure, the tumbling of fragments and collisions between them.
@@ -115,7 +118,7 @@ python -m pytest -m slow
 
 The first test command takes about a minute. The second one simulates the full 180 days twice and checks the published result.
 
-The integrator is compared with a separately written force model in SciPy. The two agree to within 5 m after six hours for three fragments with different amounts of drag. Without drag, energy is conserved to one part in a billion over 30 days. The steepest reentries occur on the first day, for which steps of 60 s and 5 s give the same outcome for all 8,577 fragments. The tests also cover the conservation of mass and momentum, the size distribution, the command line and the saved files.
+The integrator is compared with SciPy, for which I wrote the forces separately. The two agree to within 5 m after six hours for three fragments with different amounts of drag. This comparison is not fully independent because both sides use the same integration method and the same air density table. Without drag, energy is conserved to one part in a billion over 30 days. The steepest reentries occur on the first day, for which steps of 60 s and 5 s give the same outcome for all 8,577 fragments. The tests also cover the conservation of mass and momentum, the size distribution, the command line and the saved files.
 
 I produced the published results with Python 3.12, NumPy 2.5, SciPy 1.18, Numba 0.68 and pymsis 0.13.
 
