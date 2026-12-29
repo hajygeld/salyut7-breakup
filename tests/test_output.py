@@ -12,7 +12,7 @@ from breakup import atmosphere, ensemble
 def quick(monkeypatch):
     cloud = SimpleNamespace(mass_factor=1.0, shift=np.zeros(3))
     tracks = SimpleNamespace(in_orbit=np.array([8571, 754]), first_orbit_share=0.25)
-    monkeypatch.setattr(ensemble, "draw", lambda rng, balanced: cloud)
+    monkeypatch.setattr(ensemble, "draw", lambda rng, balanced, case: cloud)
     monkeypatch.setattr(ensemble, "track", lambda cloud, coarse: tracks)
     profile = np.zeros(len(atmosphere.ALTITUDES))
     monkeypatch.setattr(atmosphere, "daily_profile", lambda day, weather: profile)

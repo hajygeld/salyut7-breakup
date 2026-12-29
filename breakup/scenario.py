@@ -14,13 +14,16 @@ IMPACTOR_MASS = 50.0  # kg
 CLOSING_SPEED = 7500.0  # m/s
 TOTAL_MASS = STATION_MASS + IMPACTOR_MASS
 
-# A circular orbit close to the real one (356 x 359 km when Soyuz T-13 docked).
-# The breakup happens as the station crosses the equator northbound at 60 deg E.
-ORBIT_RADIUS = EARTH_RADIUS + 357e3
+# The station as it was tracked, crossing the equator northbound about three minutes before
+# the epoch. The values come from the Space-Track elements of June 6th, 1985 (object 13138)
+# and the SGP4 model. The breakup is placed at 60 deg E, which is not where the station was.
+ORBIT_RADIUS = 6735785.4  # m
+CLIMB_RATE = -6.13  # m/s
+ORBITAL_SPEED = 7696.48  # m/s, horizontal
 INCLINATION = np.deg2rad(51.6)
 LONGITUDE = np.deg2rad(60.0)
-ORBITAL_SPEED = np.sqrt(MU / ORBIT_RADIUS)
-PERIOD = 2 * np.pi * np.sqrt(ORBIT_RADIUS**3 / MU)
+MEAN_ALTITUDE = 357.9e3  # m, half of the tracked major axis minus the equatorial radius
+PERIOD = 2 * np.pi * np.sqrt((EARTH_RADIUS + MEAN_ALTITUDE) ** 3 / MU)
 
 # A sphere 100 km above the equatorial radius. Because the Earth is flattened, that is
 # about 113 km above the ground at the orbit's highest latitude.
@@ -43,6 +46,12 @@ def sidereal_angle(epoch=EPOCH):
         280.46061837 + 360.98564736629 * days + 0.000387933 * century**2 - century**3 / 38710000
     )
     return np.deg2rad(degrees % 360)
+
+
+def station_state():
+    """Inertial position and velocity of the intact station at the breakup."""
+    radial, along, _ = orbit_axes().T
+    return np.r_[ORBIT_RADIUS * radial, CLIMB_RATE * radial + ORBITAL_SPEED * along]
 
 
 def orbit_axes():

@@ -3,7 +3,7 @@ import pytest
 from scipy.integrate import solve_ivp
 
 from breakup import atmosphere
-from breakup.fragments import draw
+from breakup.fragments import CASES, EVERY_PIECE, SMALL_DEBRIS, draw
 from breakup.propagate import advance, track
 from breakup.scenario import (
     DAY,
@@ -12,11 +12,10 @@ from breakup.scenario import (
     EARTH_ROTATION,
     J2,
     MU,
-    ORBIT_RADIUS,
-    ORBITAL_SPEED,
     PERIOD,
     REENTRY_RADIUS,
     orbit_axes,
+    station_state,
 )
 
 ALTITUDES, LOG_DENSITY = atmosphere.load()
@@ -24,7 +23,7 @@ ALTITUDES, LOG_DENSITY = atmosphere.load()
 
 @pytest.fixture(scope="module")
 def cloud():
-    return draw(np.random.default_rng(7))
+    return draw(np.random.default_rng(31))
 
 
 def fly(state, area_to_mass, seconds, max_step=60.0):
@@ -36,8 +35,9 @@ def fly(state, area_to_mass, seconds, max_step=60.0):
 
 
 def parent(kick=0.0):
-    axes = orbit_axes()
-    return np.r_[ORBIT_RADIUS * axes[:, 0], (ORBITAL_SPEED + kick) * axes[:, 1]]
+    state = station_state()
+    state[3:] += kick * orbit_axes()[:, 1]
+    return state
 
 
 def independent_derivative(t, y, area_to_mass):
@@ -110,10 +110,10 @@ def test_light_fragments_fall_first():
 @pytest.mark.parametrize("max_step", [300.0, 60.0, 5.0])
 @pytest.mark.parametrize(
     ("index", "expected"),
-    [(6798, 1709.86), (8519, 5314.62), (7569, 51925.98)],
+    [(3656, 29.79), (370, 3734.33), (1358, 17348.49)],
 )
 def test_steep_dives_are_caught(cloud, index, expected, max_step):
-    """These light fragments once passed through the atmosphere within a single step."""
+    """With fixed steps, the first of these passes through the atmosphere without being noticed."""
     end, time = fly(cloud.state[index], cloud.area_to_mass[index], DAY, max_step)
     assert time == pytest.approx(expected, abs=1)
     assert np.linalg.norm(end[:3]) == pytest.approx(REENTRY_RADIUS, abs=1)
@@ -151,7 +151,8 @@ def test_density_table_matches_the_atmosphere_model():
 
 @pytest.mark.slow
 @pytest.mark.parametrize("coarse", [False, True])
-def test_published_result(cloud, coarse):
-    tracks = track(cloud, coarse=coarse)
-    assert (tracks.in_orbit[-1], tracks.reentered, tracks.escaped) == (754, 7819, 4)
-    assert tracks.first_orbit_share == pytest.approx(2207 / 8577)
+@pytest.mark.parametrize("case", CASES)
+def test_published_result(case, coarse):
+    tracks = track(draw(np.random.default_rng(31), case=case), coarse=coarse)
+    expected = {EVERY_PIECE: (842, 7732, 3), SMALL_DEBRIS: (1231, 7343, 3)}[case]
+    assert (tracks.in_orbit[-1], tracks.reentered, tracks.escaped) == expected

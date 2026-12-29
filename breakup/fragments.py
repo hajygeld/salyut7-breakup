@@ -14,11 +14,10 @@ from .scenario import (
     IMPACT_DIRECTION,
     IMPACT_ENERGY,
     IMPACT_KICK,
-    ORBIT_RADIUS,
-    ORBITAL_SPEED,
     STATION_MASS,
     TOTAL_MASS,
     orbit_axes,
+    station_state,
 )
 
 SMALLEST_TRACKED = 0.1  # m
@@ -37,6 +36,12 @@ MOMENTUM_TOLERANCE = 2.0  # m/s, as a shift of the whole cloud
 AVAILABLE_ENERGY = IMPACT_ENERGY * STATION_MASS / TOTAL_MASS
 DIRECTION_ATTEMPTS = 4000
 
+# Which pieces take the momentum of the interceptor. It is not known how a real breakup
+# shares it, so both cases are calculated.
+EVERY_PIECE = "every piece"  # all pieces are pushed by the same velocity
+SMALL_DEBRIS = "small debris"  # the untracked debris takes all of it
+CASES = (EVERY_PIECE, SMALL_DEBRIS)
+
 
 @dataclass
 class Cloud:
@@ -45,13 +50,14 @@ class Cloud:
     mass: np.ndarray
     state: np.ndarray  # inertial position and velocity, one row per fragment
     mass_factor: float  # applied to every mass so that the total is exact
-    shift: np.ndarray  # m/s, applied to every fragment so that momentum is exact
-    ejecta_energy: float  # J, including the untracked debris
+    shift: np.ndarray  # m/s, applied to every fragment so that the ejecta balance
+    ejecta_energy: float  # J, relative to the center of mass, including the untracked debris
     total_mass: float
-    momentum: np.ndarray  # radial, along-track, cross-track
+    momentum: np.ndarray  # relative to the station, as (radial, along-track, cross-track)
+    tracked_momentum: np.ndarray  # the part carried by the tracked fragments
 
 
-def draw(rng, balanced=True):
+def draw(rng, balanced=True, case=EVERY_PIECE):
     """One random cloud.
 
     Independent draws never conserve mass or momentum on their own, and the misfit is
@@ -59,13 +65,15 @@ def draw(rng, balanced=True):
     the same few m/s, which changes how long the light ones stay up. A balanced draw is
     only accepted if it needs little correction. `balanced=False` skips that test.
     """
+    if case not in CASES:
+        raise ValueError(f"case must be one of {CASES}")
     while True:
-        cloud = _attempt(rng, balanced)
+        cloud = _attempt(rng, balanced, case)
         if cloud is not None and cloud.ejecta_energy < AVAILABLE_ENERGY:
             return cloud
 
 
-def _attempt(rng, balanced):
+def _attempt(rng, balanced, case):
     size = sbm.sample_sizes(rng, FRAGMENTS, SMALLEST_TRACKED, LARGEST)
     area_to_mass = sbm.sample_area_to_mass(rng, size)
     small = sbm.sample_sizes(rng, SMALL_SAMPLE, 0.001, SMALLEST_TRACKED)
@@ -93,11 +101,13 @@ def _attempt(rng, balanced):
         return None
 
     ejecta = direction * speed[:, None] - drift
-    kick = ejecta + IMPACT_KICK
-    axes = orbit_axes()
-    state = np.zeros((FRAGMENTS, 6))
-    state[:, :3] = ORBIT_RADIUS * axes[:, 0]
-    state[:, 3:] = ORBITAL_SPEED * axes[:, 1] + kick[:FRAGMENTS] @ axes.T
+    weighted = mass * weight
+    if case == EVERY_PIECE:
+        kick = ejecta + IMPACT_KICK
+    else:
+        kick = _push_small_debris(ejecta, weighted)
+    state = np.tile(station_state(), (FRAGMENTS, 1))
+    state[:, 3:] += kick[:FRAGMENTS] @ orbit_axes().T
     return Cloud(
         size=size,
         area_to_mass=area_to_mass[:FRAGMENTS],
@@ -105,10 +115,21 @@ def _attempt(rng, balanced):
         state=state,
         mass_factor=float(factor),
         shift=-drift,
-        ejecta_energy=float(0.5 * (mass * weight) @ np.sum(ejecta**2, axis=1)),
-        total_mass=float(mass @ weight),
-        momentum=(mass * weight) @ kick,
+        ejecta_energy=float(0.5 * weighted @ np.sum((kick - IMPACT_KICK) ** 2, axis=1)),
+        total_mass=float(weighted.sum()),
+        momentum=weighted @ kick,
+        tracked_momentum=weighted[:FRAGMENTS] @ kick[:FRAGMENTS],
     )
+
+
+def _push_small_debris(ejecta, mass):
+    """Shift the two groups so that the tracked one has no net momentum and the total is exact."""
+    kick = ejecta.copy()
+    tracked, small = slice(None, FRAGMENTS), slice(FRAGMENTS, None)
+    kick[tracked] -= mass[tracked] @ ejecta[tracked] / mass[tracked].sum()
+    missing = TOTAL_MASS * IMPACT_KICK - mass[small] @ ejecta[small]
+    kick[small] += missing / mass[small].sum()
+    return kick
 
 
 def _directions(rng, n):
